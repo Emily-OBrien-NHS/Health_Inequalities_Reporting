@@ -60,7 +60,9 @@ print('RTT Clock Stops')
 # RTT 52 week waiters
 rtt_incomp_query = open('G:/PerfInfo/Performance Management/OR Team/Emily Projects/Inequalities/Health Inequalities Reporting/EPIC queries/RTT 52ww.sql', 'r')
 rtt_incomp = pd.read_sql_query(rtt_incomp_query.read(), uhpbi_engine)
-perc = (rtt_incomp['Ethnicity'].count() / rtt_incomp.shape[0]) * 100
+no_eth = ['Not Known', '*Unspecified', 'Not Stated', 'Not Specified', 'Unable or unwilling to answer',
+          'Unwilling to answer', 'Unable to answer', 'Not Asked', 'Not Given/Declined']
+perc = (rtt_incomp.loc[~rtt_incomp['Ethnicity'].isin(no_eth), 'Ethnicity'].count() / rtt_incomp.shape[0]) * 100
 print(f'As of {version_date}, {perc:.2f}% of patients on the RTT wait list have an ethnicity recorded')
 rtt_incomp = data_cleaning(rtt_incomp)
 rtt_incomp_query.close()
@@ -461,8 +463,6 @@ mychart_sum = pd.DataFrame(mychart.loc[0, combined_cols[1:]].replace(replace)
 # SUMMARY BULLET POINTS
 
 #headlines for existing measures
-RTT_low_sum.loc[RTT_low_sum.str.contains('Significantly')]
-name = 'RTT waits'
 def headline_str(df, name, headline):
     #List of patient types
     replace = {'IMD': 'IMD 1&2',
@@ -470,17 +470,20 @@ def headline_str(df, name, headline):
                'Ethnicity':'ethnic minority'}
     #Data frame of all the constituent string parts
     sigs = df[df != 'No Difference'].dropna(axis=1).T.reset_index()
-    sigs.columns = ['index', 'value']
-    sigs['pat'] = sigs['index'].replace(replace, regex=True)
-    sigs['type'] = sigs['value'].str.split(' ').str[-1].str.lower()
-    sigs['name'] = name
-    if headline:
-        sigs['headline'] = sigs['index'].isin(['Ethnicity', 'IMD'])
+    if len(sigs) > 0:
+        sigs.columns = ['index', 'value']
+        sigs['pat'] = sigs['index'].replace(replace, regex=True)
+        sigs['type'] = sigs['value'].str.split(' ').str[-1].str.lower()
+        sigs['name'] = name
+        if headline:
+            sigs['headline'] = sigs['index'].isin(['Ethnicity', 'IMD'])
+        else:
+            sigs['headline'] = False
+        #Group up
+        grouped_sigs = sigs.groupby(['name','type', 'headline'] , as_index=False)['pat'].agg(lambda x: ', '.join(x))
+        return grouped_sigs
     else:
-        sigs['headline'] = False
-    #Group up
-    grouped_sigs = sigs.groupby(['name','type', 'headline'] , as_index=False)['pat'].agg(lambda x: ', '.join(x))
-    return grouped_sigs
+        print(f'No significant differences for {name}')
 
 def join_and(x):
     x = list(x)
@@ -650,3 +653,4 @@ with pd.ExcelWriter(f'Tables/HI Summary Table - {version_date}.xlsx', engine='xl
 
 t2 = time.time()
 print(f'complete in {t2-t0}')
+x=4
